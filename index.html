@@ -1,0 +1,1829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>KTC - Estimate Slip</title>
+  <style>
+    :root {
+      --bg: #f2f5f9;
+      --panel: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --success: #16a34a;
+      --paper-bg: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .app-shell {
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* Left Pane: Live A6 Slip Preview (Quarter of A4 Portrait) */
+    .preview-pane {
+      width: 34%;
+      min-width: 360px;
+      background: #334155;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-y: auto;
+      border-right: 1px solid var(--border);
+    }
+
+    .preview-label {
+      color: #e2e8f0;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+
+    #previewPages {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      align-items: center;
+    }
+
+    /* Single A6 Card (10.5cm x 14.8cm — 4 per A4 Portrait) */
+    .receipt-paper {
+      width: 10.5cm;
+      height: 14.8cm;
+      padding: 0.6cm;
+      background: var(--paper-bg);
+      color: #000000;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 10px;
+      line-height: 1.25;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .preview-pane .receipt-paper {
+      transform: scale(0.85);
+      transform-origin: top center;
+      margin-bottom: -2cm;
+    }
+
+    .bill-inner {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .bill-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2px;
+    }
+
+    .bill-copy-tag {
+      font-size: 8.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #333;
+    }
+
+    .bill-header-title {
+      text-align: center;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      line-height: 1.15;
+    }
+
+    .bill-header-subtitle {
+      text-align: center;
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      margin-bottom: 5px;
+    }
+
+    .bill-date-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      margin-bottom: 3px;
+    }
+
+    .bill-meta-grid {
+      display: grid;
+      grid-template-columns: 62px 1fr;
+      row-gap: 2px;
+      margin-bottom: 5px;
+      font-size: 10px;
+    }
+
+    .bill-table-wrap {
+      border: 1px solid #000;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .bill-table {
+      width: 100%;
+      height: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .bill-table th,
+    .bill-table td {
+      border-right: 1px solid #000;
+      padding: 2px 3px;
+      font-size: 9.5px;
+      vertical-align: top;
+    }
+
+    .bill-table th:last-child,
+    .bill-table td:last-child {
+      border-right: none;
+    }
+
+    .bill-table thead th {
+      border-bottom: 1px solid #000;
+      font-weight: 600;
+      padding: 3px;
+      text-align: left;
+    }
+
+    .bill-table thead th.center,
+    .bill-table tbody td.center {
+      text-align: center;
+    }
+
+    .bill-table thead th.num,
+    .bill-table tbody td.num,
+    .bill-table tfoot td.num {
+      text-align: right;
+    }
+
+    .col-sno  { width: 9%; }
+    .col-part { width: 40%; }
+    .col-qty  { width: 14%; }
+    .col-rate { width: 17%; }
+    .col-val  { width: 20%; }
+
+    .bill-table tbody tr.spacer-row td {
+      height: 100%;
+      padding: 0;
+    }
+
+    .bill-table tfoot td {
+      padding: 3px;
+      font-size: 10px;
+    }
+
+    .bill-table tfoot td.total-val-cell {
+      border-top: 1px solid #000;
+      font-weight: 600;
+    }
+
+    .roundoff-row {
+      text-align: right;
+      font-size: 9.5px;
+      padding: 2px 3px 2px 0;
+    }
+
+    .net-amount-row {
+      display: flex;
+      justify-content: flex-end;
+      gap: 20px;
+      font-size: 11.5px;
+      font-weight: 700;
+      margin-top: 2px;
+      margin-bottom: 4px;
+      padding-right: 3px;
+    }
+
+    /* Blank space for handwritten operational notes + Signature at bottom right */
+    .bill-notes-space {
+      min-height: 1.7cm;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+    }
+
+    .bill-signature {
+      font-size: 10px;
+      padding-right: 35px;
+    }
+
+    /* Right Workspace */
+    .workspace-pane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Dedicated Company Brand Header */
+    .brand-bar {
+      background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
+      color: #ffffff;
+      padding: 12px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.15);
+    }
+
+    .brand-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-logo {
+      background: #ffffff;
+      color: #1e3a8a;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: 0.06em;
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .brand-name {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      opacity: 0.85;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .top-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel);
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .nav-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .nav-btn {
+      padding: 9px 14px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .nav-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .sync-badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .sync-badge.ok {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .sync-badge.err {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .mobile-only-tab {
+      display: none;
+    }
+
+    .content-area {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .screen {
+      display: none;
+      max-width: 960px;
+    }
+
+    .screen.active {
+      display: block;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .card-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .card h2, .card h3 {
+      margin-top: 0;
+      margin-bottom: 12px;
+      font-size: 16px;
+    }
+
+    .card-header-row h2 {
+      margin-bottom: 0;
+    }
+
+    .grid-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      position: relative;
+      min-width: 0;
+    }
+
+    .field-wide {
+      grid-column: span 2;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    input {
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 15px;
+      background: #fff;
+      color: var(--text);
+      width: 100%;
+      min-height: 42px;
+    }
+
+    input:focus {
+      outline: 2px solid rgba(37, 99, 235, 0.25);
+      border-color: var(--primary);
+    }
+
+    /* Custom Touch-Friendly Search Dropdown */
+    .ac-list {
+      display: none;
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      z-index: 50;
+      background: #fff;
+      border: 1px solid var(--primary);
+      border-radius: 6px;
+      margin-top: 3px;
+      max-height: 220px;
+      overflow-y: auto;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.16);
+    }
+
+    .ac-list.open {
+      display: block;
+    }
+
+    .ac-item {
+      padding: 11px 12px;
+      cursor: pointer;
+      border-bottom: 1px solid #f1f5f9;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+    }
+
+    .ac-item:last-child {
+      border-bottom: none;
+    }
+
+    .ac-item:hover,
+    .ac-item.active {
+      background: #eff6ff;
+      color: var(--primary);
+    }
+
+    .ac-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-left: 8px;
+    }
+
+    .btn {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 42px;
+      white-space: nowrap;
+    }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger:hover { background: var(--danger-hover); }
+    .btn-secondary { background: #e2e8f0; color: var(--text); }
+    .btn-sm { padding: 7px 12px; font-size: 13px; min-height: 36px; }
+
+    .section-actions-right {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 12px;
+      flex-wrap: nowrap;
+    }
+
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      min-width: 500px;
+    }
+
+    table.data-table th, table.data-table td {
+      padding: 10px 8px;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: left;
+    }
+
+    table.data-table th {
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+
+    .num {
+      text-align: right !important;
+      white-space: nowrap;
+    }
+
+    .actions-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 14px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .total-box {
+      font-size: 17px;
+      font-weight: 700;
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .total-qty-pill {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .inline-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    /* Dedicated A4 Portrait 4-Up Print Container */
+    #print-root {
+      display: none;
+    }
+
+    /* MOBILE & TABLET RESPONSIVE LAYOUT */
+    @media (max-width: 900px) {
+      body {
+        height: auto;
+        min-height: 100vh;
+        overflow: auto;
+      }
+
+      .app-shell {
+        flex-direction: column;
+        height: auto;
+        width: 100%;
+      }
+
+      .workspace-pane {
+        overflow: visible;
+        order: 1;
+      }
+
+      .preview-pane {
+        display: none;
+        width: 100%;
+        min-width: 0;
+        order: 2;
+        border-right: none;
+        padding: 12px;
+      }
+
+      .preview-pane.mobile-show {
+        display: flex;
+      }
+
+      .mobile-only-tab {
+        display: inline-block;
+      }
+
+      .content-area {
+        padding: 12px;
+        overflow: visible;
+      }
+
+      .grid-form {
+        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      }
+
+      .field-wide {
+        grid-column: 1 / -1;
+      }
+
+      .actions-row .inline-actions,
+      .card-header-row .inline-actions {
+        width: 100%;
+        justify-content: flex-end;
+      }
+
+      .preview-pane .receipt-paper {
+        transform: scale(0.82);
+        transform-origin: top center;
+        margin-bottom: -2.5cm;
+      }
+    }
+
+    /* PRINT: Locked to A4 Portrait (21cm x 29.6cm), 2x2 Grid (4 slips per sheet) */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 0;
+      }
+
+      body {
+        height: auto;
+        overflow: visible;
+        background: #fff;
+        margin: 0;
+        padding: 0;
+      }
+
+      .app-shell {
+        display: none !important;
+      }
+
+      #print-root {
+        display: block !important;
+      }
+
+      .print-sheet {
+        width: 21cm;
+        height: 29.6cm;
+        display: grid;
+        grid-template-columns: 10.5cm 10.5cm;
+        grid-template-rows: 14.8cm 14.8cm;
+        page-break-after: always;
+        break-after: page;
+        background: #fff;
+        overflow: hidden;
+      }
+
+      .print-sheet:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+
+      .bill-slot {
+        width: 10.5cm;
+        height: 14.8cm;
+        overflow: hidden;
+      }
+
+      .bill-slot:nth-child(odd) {
+        border-right: 1px dashed #94a3b8;
+      }
+
+      .bill-slot:nth-child(1),
+      .bill-slot:nth-child(2) {
+        border-bottom: 1px dashed #94a3b8;
+      }
+
+      .bill-slot .receipt-paper {
+        width: 10.5cm;
+        height: 14.8cm;
+        padding: 0.6cm;
+        box-shadow: none;
+        transform: none !important;
+        margin: 0 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Pane: Live A6 Slip Preview -->
+    <aside id="previewPane" class="preview-pane">
+      <div class="preview-label">Preview (10.5cm × 14.8cm — 4 per A4 Portrait)</div>
+      <div id="previewPages"></div>
+    </aside>
+
+    <!-- Right Workspace -->
+    <main class="workspace-pane">
+      <header class="brand-bar">
+        <div class="brand-left">
+          <span class="brand-logo">KTC</span>
+          <div class="brand-text">
+            <span class="brand-name">Kanaka Durga Trading CO</span>
+            <span class="brand-sub">Estimate Slip</span>
+          </div>
+        </div>
+        <span id="syncBadge" class="sync-badge">Local Mode</span>
+      </header>
+
+      <nav class="top-nav">
+        <div class="nav-tabs">
+          <button class="nav-btn active" data-screen="billingScreen">New Entry</button>
+          <button class="nav-btn mobile-only-tab" data-screen="mobilePreview">Preview</button>
+          <button class="nav-btn" data-screen="savedBillsScreen">Saved Slips</button>
+          <button class="nav-btn" data-screen="itemsScreen">Items</button>
+          <button class="nav-btn" data-screen="customersScreen">Customers</button>
+        </div>
+      </nav>
+
+      <div class="content-area">
+        <!-- SCREEN 1: NEW ENTRY -->
+        <section id="billingScreen" class="screen active">
+          <div class="card">
+            <h2>1. Select Customer</h2>
+            <div class="grid-form">
+              <div class="field field-wide">
+                <label for="billCustomerInput">Customer (Type to search)</label>
+                <input id="billCustomerInput" placeholder="Tap or type customer name..." autocomplete="off" />
+                <div id="customerAcList" class="ac-list"></div>
+              </div>
+              <div class="field">
+                <label for="billDateInput">Date</label>
+                <input type="date" id="billDateInput" />
+              </div>
+              <div class="field">
+                <label>Town / Address</label>
+                <div id="selectedCustomerInfo" class="muted">-</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2 id="lineEntryHeading">2. Add Item, Quantity &amp; Rate</h2>
+            <div class="grid-form">
+              <div class="field field-wide">
+                <label for="billItemInput">Item (Type to search)</label>
+                <input id="billItemInput" placeholder="Tap or type item name..." autocomplete="off" />
+                <div id="itemAcList" class="ac-list"></div>
+              </div>
+              <div class="field">
+                <label for="billQtyInput">Qty</label>
+                <input type="number" id="billQtyInput" min="0.01" step="any" inputmode="decimal" value="1" />
+              </div>
+              <div class="field">
+                <label for="billRateInput">Rate (Overwrites)</label>
+                <input type="number" id="billRateInput" min="0" step="0.01" inputmode="decimal" />
+              </div>
+              <div class="field">
+                <label>Value</label>
+                <input type="text" id="billLineCostPreview" readonly value="0.00" />
+              </div>
+            </div>
+            <div class="section-actions-right">
+              <button id="cancelLineEditBtn" class="btn btn-secondary" type="button" style="display:none;">Cancel</button>
+              <button id="addLineItemBtn" class="btn btn-primary" type="button">Add Item</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>3. Items &amp; Print</h2>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>S.No</th>
+                    <th>Particulars</th>
+                    <th class="num">Qty</th>
+                    <th class="num">Rate</th>
+                    <th class="num">Value</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="billLinesTableBody"></tbody>
+              </table>
+            </div>
+
+            <div class="actions-row">
+              <div class="total-box">
+                <span class="total-qty-pill">Total Qty: <span id="billTotalQtyDisplay">0.00</span></span>
+                <span>Net Amount: ₹ <span id="billTotalDisplay">0.00</span></span>
+              </div>
+              <div class="inline-actions">
+                <button id="clearBillBtn" class="btn btn-secondary" type="button">Clear</button>
+                <button id="saveOnlyBillBtn" class="btn btn-primary" type="button">Save</button>
+                <button id="printBillBtn" class="btn btn-success" type="button">Print (2 Copies)</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SCREEN 2: SAVED SLIPS -->
+        <section id="savedBillsScreen" class="screen">
+          <div class="card">
+            <div class="card-header-row">
+              <h2>Saved Slips (This Device Only)</h2>
+              <div class="inline-actions">
+                <button id="exportBillsBtn" class="btn btn-secondary btn-sm" type="button">Export</button>
+                <button id="importBillsBtn" class="btn btn-secondary btn-sm" type="button">Import</button>
+                <input type="file" id="importBillsFile" accept=".json" style="display:none;" />
+                <button id="printAllBillsBtn" class="btn btn-success btn-sm" type="button">Print All Saved</button>
+              </div>
+            </div>
+            <p class="muted">Slips stay only on this browser. Export from the shop phone and import on the PC to batch print (4 per A4 Portrait).</p>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Seq #</th>
+                    <th>Date</th>
+                    <th>Customer</th>
+                    <th>Items</th>
+                    <th class="num">Net Amount</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="savedBillsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- SCREEN 3: ADD / EDIT ITEMS -->
+        <section id="itemsScreen" class="screen">
+          <div class="card">
+            <h2 id="itemFormTitle">Add New Item</h2>
+            <form id="itemForm">
+              <input type="hidden" id="editItemId" />
+              <div class="grid-form">
+                <div class="field field-wide">
+                  <label for="itemNameInput">Item Name</label>
+                  <input type="text" id="itemNameInput" required placeholder="e.g., Item Name" />
+                </div>
+                <div class="field">
+                  <label for="itemRateInput">Default Rate</label>
+                  <input type="number" id="itemRateInput" required min="0" step="0.01" inputmode="decimal" placeholder="0.00" />
+                </div>
+              </div>
+              <div class="section-actions-right">
+                <button type="button" class="btn btn-secondary" id="cancelItemEditBtn">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="saveItemBtn">Save Item</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3>Items List</h3>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Item Name</th>
+                    <th class="num">Default Rate</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="itemsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- SCREEN 4: ADD / EDIT CUSTOMERS -->
+        <section id="customersScreen" class="screen">
+          <div class="card">
+            <h2 id="customerFormTitle">Add New Customer</h2>
+            <form id="customerForm">
+              <input type="hidden" id="editCustomerId" />
+              <div class="grid-form">
+                <div class="field">
+                  <label for="customerNameInput">Customer Name</label>
+                  <input type="text" id="customerNameInput" required placeholder="e.g., Customer Name" />
+                </div>
+                <div class="field">
+                  <label for="customerAddressInput">Address (Optional)</label>
+                  <input type="text" id="customerAddressInput" placeholder="e.g., Street / Shop" />
+                </div>
+                <div class="field">
+                  <label for="customerTownInput">Town</label>
+                  <input type="text" id="customerTownInput" placeholder="e.g., Town Name" />
+                </div>
+              </div>
+              <div class="section-actions-right">
+                <button type="button" class="btn btn-secondary" id="cancelCustomerEditBtn">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="saveCustomerBtn">Save Customer</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3>Customers List</h3>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Customer Name</th>
+                    <th>Address</th>
+                    <th>Town</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="customersTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- DEDICATED A4 PORTRAIT 4-UP PRINT CONTAINER -->
+  <div id="print-root"></div>
+
+  <script>
+    const ITEMS_PER_PAGE = 11;
+
+    // Paste your deployed Google Apps Script /exec URL below:
+    const DEFAULT_SYNC_URL = "https://script.google.com/macros/s/AKfycbwAY_2GgyXCEWz8RTEwZtVRy54NV6-hn7cu-Xdj0kwvj0FtJg2zt-EN72OYGvDqrKBt/exec";
+
+    const STORAGE_KEYS = {
+      items: "ktc_items_v1",
+      customers: "ktc_customers_v1",
+      bills: "ktc_slips_v1",
+      seqCounter: "ktc_seq_counter_v1"
+    };
+
+    const defaultItems = [
+      { id: "itm_1", name: "Sample Item 1", rate: 100 },
+      { id: "itm_2", name: "Sample Item 2", rate: 250 }
+    ];
+
+    const defaultCustomers = [
+      { id: "cust_1", name: "Sample Customer", address: "Main Road", town: "Sample Town" }
+    ];
+
+    function deepCopy(val) {
+      return JSON.parse(JSON.stringify(val));
+    }
+
+    function loadData(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : deepCopy(fallback);
+      } catch {
+        return deepCopy(fallback);
+      }
+    }
+
+    function saveData(key, value) {
+      localStorage.setItem(key, JSON.stringify(value));
+    }
+
+    let items = loadData(STORAGE_KEYS.items, defaultItems);
+    let customers = loadData(STORAGE_KEYS.customers, defaultCustomers);
+    let bills = loadData(STORAGE_KEYS.bills, []);
+    let seqCounter = loadData(STORAGE_KEYS.seqCounter, 1);
+
+    let sessionPin = ""; // Kept in memory only for the current session
+    let editingLineId = null;
+
+    function todayISO() {
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function formatDateDDMMYYYY(iso) {
+      if (!iso) return "";
+      const [y, m, d] = iso.split("-");
+      return `${d}-${m}-${y}`;
+    }
+
+    let draftBill = {
+      date: todayISO(),
+      billNo: String(seqCounter),
+      customerId: "",
+      customerName: "",
+      customerAddress: "",
+      customerTown: "",
+      lines: []
+    };
+
+    function fmt(n) {
+      return Number(n || 0).toFixed(2);
+    }
+
+    function fmtIndian(n) {
+      return Number(n || 0).toLocaleString("en-IN", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str == null ? "" : str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // Sync Status Badge
+    const syncBadge = document.getElementById("syncBadge");
+    function setSyncBadge(text, state = "") {
+      syncBadge.textContent = text;
+      syncBadge.className = "sync-badge" + (state ? " " + state : "");
+    }
+
+    // Auto-Pull Masters from Google Sheets on startup
+    async function pullMastersFromCloud() {
+      if (!DEFAULT_SYNC_URL) {
+        setSyncBadge("Local Mode");
+        return;
+      }
+      setSyncBadge("Syncing...");
+      try {
+        const res = await fetch(DEFAULT_SYNC_URL);
+        const data = await res.json();
+        if (Array.isArray(data.items) && Array.isArray(data.customers)) {
+          items = data.items;
+          customers = data.customers;
+          saveData(STORAGE_KEYS.items, items);
+          saveData(STORAGE_KEYS.customers, customers);
+          renderItems();
+          renderCustomers();
+          setSyncBadge("Masters Synced", "ok");
+        }
+      } catch {
+        setSyncBadge("Offline (Cached)", "err");
+      }
+    }
+
+    // Auto-Push Masters to Google Sheets with PIN validation
+    async function syncMastersToCloud(nextItems, nextCustomers) {
+      if (!DEFAULT_SYNC_URL) {
+        items = nextItems;
+        customers = nextCustomers;
+        saveData(STORAGE_KEYS.items, items);
+        saveData(STORAGE_KEYS.customers, customers);
+        renderItems();
+        renderCustomers();
+        return true;
+      }
+
+      if (!sessionPin) {
+        const entered = prompt("Enter Master PIN to save changes:");
+        if (entered === null || !entered.trim()) return false;
+        sessionPin = entered.trim();
+      }
+
+      setSyncBadge("Saving...");
+      try {
+        const res = await fetch(DEFAULT_SYNC_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ pin: sessionPin, items: nextItems, customers: nextCustomers })
+        });
+        const result = await res.json();
+
+        if (!result.ok) {
+          sessionPin = "";
+          setSyncBadge("PIN Rejected", "err");
+          alert(result.error || "Invalid PIN. Changes were not saved.");
+          return false;
+        }
+
+        items = nextItems;
+        customers = nextCustomers;
+        saveData(STORAGE_KEYS.items, items);
+        saveData(STORAGE_KEYS.customers, customers);
+        renderItems();
+        renderCustomers();
+        setSyncBadge("Masters Synced", "ok");
+        return true;
+      } catch {
+        setSyncBadge("Sync Failed", "err");
+        alert("Could not reach Google Sheets. Check internet connection and try again.");
+        return false;
+      }
+    }
+
+    // Navigation
+    const previewPane = document.getElementById("previewPane");
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+        btn.classList.add("active");
+
+        if (btn.dataset.screen === "mobilePreview") {
+          renderReceiptPreview(draftBill);
+          previewPane.classList.add("mobile-show");
+        } else {
+          previewPane.classList.remove("mobile-show");
+          document.getElementById(btn.dataset.screen).classList.add("active");
+          if (btn.dataset.screen === "billingScreen") {
+            renderReceiptPreview(draftBill);
+          }
+        }
+      });
+    });
+
+    // Touch-Friendly Autocomplete
+    function attachAutocomplete(inputEl, listEl, getList, getLabel, getSub, onSelect) {
+      function renderList(query) {
+        const q = (query || "").trim().toLowerCase();
+        const matches = getList().filter(x =>
+          getLabel(x).toLowerCase().includes(q) || (getSub(x) || "").toLowerCase().includes(q)
+        ).slice(0, 30);
+
+        if (matches.length === 0) {
+          listEl.classList.remove("open");
+          return;
+        }
+
+        listEl.innerHTML = matches.map((m, idx) => `
+          <div class="ac-item" data-idx="${idx}">
+            <span>${escapeHtml(getLabel(m))}</span>
+            <span class="ac-sub">${escapeHtml(getSub(m) || "")}</span>
+          </div>
+        `).join("");
+
+        listEl.querySelectorAll(".ac-item").forEach((el, idx) => {
+          el.addEventListener("pointerdown", e => {
+            e.preventDefault();
+            onSelect(matches[idx]);
+            listEl.classList.remove("open");
+          });
+        });
+
+        listEl.classList.add("open");
+      }
+
+      inputEl.addEventListener("focus", () => renderList(inputEl.value));
+      inputEl.addEventListener("input", () => renderList(inputEl.value));
+      inputEl.addEventListener("blur", () => setTimeout(() => listEl.classList.remove("open"), 150));
+    }
+
+    const billCustomerInput = document.getElementById("billCustomerInput");
+    const customerAcList = document.getElementById("customerAcList");
+    const billDateInput = document.getElementById("billDateInput");
+    const billItemInput = document.getElementById("billItemInput");
+    const itemAcList = document.getElementById("itemAcList");
+    const billQtyInput = document.getElementById("billQtyInput");
+    const billRateInput = document.getElementById("billRateInput");
+    const billLineCostPreview = document.getElementById("billLineCostPreview");
+    const addLineItemBtn = document.getElementById("addLineItemBtn");
+    const cancelLineEditBtn = document.getElementById("cancelLineEditBtn");
+    const lineEntryHeading = document.getElementById("lineEntryHeading");
+
+    attachAutocomplete(
+      billCustomerInput,
+      customerAcList,
+      () => customers,
+      c => c.name,
+      c => c.town || c.address || "",
+      c => {
+        billCustomerInput.value = c.name;
+        syncCustomerFromInput();
+      }
+    );
+
+    attachAutocomplete(
+      billItemInput,
+      itemAcList,
+      () => items,
+      it => it.name,
+      it => `₹${fmt(it.rate)}`,
+      it => {
+        billItemInput.value = it.name;
+        billRateInput.value = it.rate;
+        updateLineCostPreview();
+        billQtyInput.focus();
+        billQtyInput.select();
+      }
+    );
+
+    function findCustomerByName(name) {
+      const q = (name || "").trim().toLowerCase();
+      return customers.find(c => c.name.trim().toLowerCase() === q) || null;
+    }
+
+    function findItemByName(name) {
+      const q = (name || "").trim().toLowerCase();
+      return items.find(it => it.name.trim().toLowerCase() === q) || null;
+    }
+
+    function syncCustomerFromInput() {
+      const typed = billCustomerInput.value.trim();
+      const matched = findCustomerByName(typed);
+      if (matched) {
+        draftBill.customerId = matched.id;
+        draftBill.customerName = matched.name;
+        draftBill.customerAddress = matched.address || "";
+        draftBill.customerTown = matched.town || "";
+        document.getElementById("selectedCustomerInfo").textContent =
+          [matched.town, matched.address].filter(Boolean).join(" | ") || "-";
+      } else {
+        draftBill.customerId = "";
+        draftBill.customerName = typed;
+        draftBill.customerAddress = "";
+        draftBill.customerTown = "";
+        document.getElementById("selectedCustomerInfo").textContent = typed ? "Unlisted customer" : "-";
+      }
+      renderReceiptPreview(draftBill);
+    }
+
+    billCustomerInput.addEventListener("input", syncCustomerFromInput);
+    billDateInput.addEventListener("change", () => {
+      draftBill.date = billDateInput.value || todayISO();
+      renderReceiptPreview(draftBill);
+    });
+
+    billItemInput.addEventListener("change", () => {
+      const matched = findItemByName(billItemInput.value);
+      if (matched) {
+        billRateInput.value = matched.rate;
+        updateLineCostPreview();
+      }
+    });
+
+    billRateInput.addEventListener("focus", () => billRateInput.select());
+    billQtyInput.addEventListener("input", updateLineCostPreview);
+    billRateInput.addEventListener("input", updateLineCostPreview);
+
+    billItemInput.addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); billQtyInput.focus(); billQtyInput.select(); }
+    });
+    billQtyInput.addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); billRateInput.focus(); }
+    });
+    billRateInput.addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); addLineItemBtn.click(); }
+    });
+
+    function updateLineCostPreview() {
+      const qty = parseFloat(billQtyInput.value) || 0;
+      const rate = parseFloat(billRateInput.value) || 0;
+      billLineCostPreview.value = fmt(qty * rate);
+    }
+
+    function resetLineEntryForm() {
+      editingLineId = null;
+      lineEntryHeading.textContent = "2. Add Item, Quantity & Rate";
+      addLineItemBtn.textContent = "Add Item";
+      cancelLineEditBtn.style.display = "none";
+      billItemInput.value = "";
+      billQtyInput.value = 1;
+      billRateInput.value = "";
+      updateLineCostPreview();
+    }
+
+    cancelLineEditBtn.addEventListener("click", resetLineEntryForm);
+
+    addLineItemBtn.addEventListener("click", () => {
+      const itemName = billItemInput.value.trim();
+      if (!itemName) {
+        alert("Please type or select an item.");
+        billItemInput.focus();
+        return;
+      }
+      const qty = parseFloat(billQtyInput.value);
+      const rate = parseFloat(billRateInput.value);
+      if (!qty || qty <= 0) {
+        alert("Please enter a valid quantity greater than 0.");
+        billQtyInput.focus();
+        return;
+      }
+      if (isNaN(rate) || rate < 0) {
+        alert("Please enter a valid rate.");
+        billRateInput.focus();
+        return;
+      }
+
+      const matched = findItemByName(itemName);
+      const cost = +(qty * rate).toFixed(2);
+
+      if (editingLineId) {
+        draftBill.lines = draftBill.lines.map(l =>
+          l.id === editingLineId
+            ? { ...l, itemId: matched ? matched.id : "", itemName, qty, rate, cost }
+            : l
+        );
+      } else {
+        draftBill.lines.push({
+          id: "ln_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+          itemId: matched ? matched.id : "",
+          itemName,
+          qty,
+          rate,
+          cost
+        });
+      }
+
+      resetLineEntryForm();
+      renderDraftBill();
+      billItemInput.focus();
+    });
+
+    function editLineItem(lineId) {
+      const line = draftBill.lines.find(l => l.id === lineId);
+      if (!line) return;
+      editingLineId = lineId;
+      billItemInput.value = line.itemName;
+      billQtyInput.value = line.qty;
+      billRateInput.value = line.rate;
+      updateLineCostPreview();
+
+      lineEntryHeading.textContent = "2. Edit Item";
+      addLineItemBtn.textContent = "Update Item";
+      cancelLineEditBtn.style.display = "inline-block";
+      billQtyInput.focus();
+    }
+
+    function removeLineItem(lineId) {
+      if (editingLineId === lineId) resetLineEntryForm();
+      draftBill.lines = draftBill.lines.filter(l => l.id !== lineId);
+      renderDraftBill();
+    }
+
+    function computeTotals(lines) {
+      const totalQty = +(lines || []).reduce((sum, l) => sum + Number(l.qty || 0), 0).toFixed(2);
+      const subTotal = +(lines || []).reduce((sum, l) => sum + Number(l.cost || 0), 0).toFixed(2);
+      const netAmount = Math.round(subTotal);
+      const roundOff = +(netAmount - subTotal).toFixed(2);
+      return { totalQty, subTotal, roundOff, netAmount };
+    }
+
+    function renderDraftBill() {
+      const tbody = document.getElementById("billLinesTableBody");
+      if (draftBill.lines.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="muted">No items added yet.</td></tr>`;
+      } else {
+        tbody.innerHTML = draftBill.lines
+          .map((l, idx) => `
+            <tr>
+              <td>${idx + 1}</td>
+              <td>${escapeHtml(l.itemName)}</td>
+              <td class="num">${fmt(l.qty)}</td>
+              <td class="num">${fmt(l.rate)}</td>
+              <td class="num">${fmt(l.cost)}</td>
+              <td class="inline-actions">
+                <button class="btn btn-secondary btn-sm" onclick="editLineItem('${l.id}')">Edit</button>
+                <button class="btn btn-danger btn-sm" onclick="removeLineItem('${l.id}')">Remove</button>
+              </td>
+            </tr>
+          `)
+          .join("");
+      }
+
+      const { totalQty, netAmount } = computeTotals(draftBill.lines);
+      document.getElementById("billTotalQtyDisplay").textContent = fmt(totalQty);
+      document.getElementById("billTotalDisplay").textContent = fmtIndian(netAmount);
+      renderReceiptPreview(draftBill);
+    }
+
+    // Returns an array of individual A6 HTML strings (1 per page of the slip)
+    function buildBillPageCards(billObj, copyLabel = "") {
+      const cust = customers.find(c => c.id === billObj.customerId) || {
+        name: billObj.customerName || "",
+        address: billObj.customerAddress || "",
+        town: billObj.customerTown || ""
+      };
+
+      const allLines = billObj.lines || [];
+      const { totalQty, subTotal, roundOff, netAmount } = computeTotals(allLines);
+      const roundOffStr = roundOff === 0 ? "0.00" : (roundOff > 0 ? fmt(roundOff) : `-${fmt(Math.abs(roundOff))}`);
+
+      const chunks = [];
+      for (let i = 0; i < allLines.length; i += ITEMS_PER_PAGE) {
+        chunks.push(allLines.slice(i, i + ITEMS_PER_PAGE));
+      }
+      if (chunks.length === 0) chunks.push([]);
+
+      const totalPages = chunks.length;
+
+      return chunks.map((pageLines, pageIdx) => {
+        const rowsHtml = pageLines.map((l, rowIdx) => {
+          const sno = pageIdx * ITEMS_PER_PAGE + rowIdx + 1;
+          return `
+            <tr>
+              <td class="center">${sno}</td>
+              <td>${escapeHtml(l.itemName)}</td>
+              <td class="num">${fmt(l.qty)}</td>
+              <td class="num">${fmt(l.rate)}</td>
+              <td class="num">${fmt(l.cost)}</td>
+            </tr>
+          `;
+        }).join("");
+
+        const pageIndicator = totalPages > 1 ? `Page ${pageIdx + 1}/${totalPages}` : "";
+
+        return `
+          <div class="receipt-paper">
+            <div class="bill-inner">
+              <div class="bill-top-row">
+                <span class="bill-copy-tag">${escapeHtml(copyLabel)}</span>
+                <span class="bill-copy-tag">${pageIndicator}</span>
+              </div>
+              <div class="bill-header-title">KTC</div>
+              <div class="bill-header-subtitle">ESTIMATE SLIP</div>
+              <div class="bill-date-row">
+                <span>Seq: ${escapeHtml(billObj.billNo || "")}</span>
+                <span>Date: ${escapeHtml(formatDateDDMMYYYY(billObj.date))}</span>
+              </div>
+
+              <div class="bill-meta-grid">
+                <div>Customer:</div><div>${escapeHtml(cust.name || "")}</div>
+                <div>Address:</div><div>${escapeHtml(cust.address || "")}</div>
+                <div>Town:</div><div>${escapeHtml(cust.town || "")}</div>
+              </div>
+
+              <div class="bill-table-wrap">
+                <table class="bill-table">
+                  <thead>
+                    <tr>
+                      <th class="col-sno center">S.No</th>
+                      <th class="col-part">Particulars</th>
+                      <th class="col-qty num">Qty</th>
+                      <th class="col-rate num">Rate</th>
+                      <th class="col-val num">Value</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${rowsHtml}
+                    <tr class="spacer-row"><td></td><td></td><td></td><td></td><td></td></tr>
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td></td>
+                      <td>Total</td>
+                      <td class="num total-val-cell">${fmt(totalQty)}</td>
+                      <td></td>
+                      <td class="num total-val-cell">${fmt(subTotal)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+
+              <div class="roundoff-row">${roundOffStr}</div>
+
+              <div class="net-amount-row">
+                <span>Net Amount:</span>
+                <span>${fmtIndian(netAmount)}</span>
+              </div>
+
+              <div class="bill-notes-space">
+                <div class="bill-signature">Signature</div>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+    }
+
+    // Pack A6 cards into 2x2 A4 Portrait sheets (4 slots per sheet)
+    function triggerA4Portrait4UpPrint(billList, duplicateEach) {
+      const allCards = [];
+
+      if (duplicateEach) {
+        for (const bill of billList) {
+          const customerPages = buildBillPageCards(bill, "CUSTOMER COPY");
+          const shopPages = buildBillPageCards(bill, "SHOP COPY");
+          for (let i = 0; i < customerPages.length; i++) {
+            allCards.push(customerPages[i], shopPages[i]);
+          }
+        }
+      } else {
+        for (const bill of billList) {
+          allCards.push(...buildBillPageCards(bill, ""));
+        }
+      }
+
+      const sheets = [];
+      for (let i = 0; i < allCards.length; i += 4) {
+        sheets.push(`
+          <div class="print-sheet">
+            <div class="bill-slot">${allCards[i] || ""}</div>
+            <div class="bill-slot">${allCards[i + 1] || ""}</div>
+            <div class="bill-slot">${allCards[i + 2] || ""}</div>
+            <div class="bill-slot">${allCards[i + 3] || ""}</div>
+          </div>
+        `);
+      }
+
+      document.getElementById("print-root").innerHTML = sheets.join("");
+      window.print();
+    }
+
+    function renderReceiptPreview(billObj) {
+      document.getElementById("previewPages").innerHTML = buildBillPageCards(billObj, "PREVIEW").join("");
+    }
+
+    function resetDraftBill() {
+      resetLineEntryForm();
+      draftBill = {
+        date: todayISO(),
+        billNo: String(seqCounter),
+        customerId: "",
+        customerName: "",
+        customerAddress: "",
+        customerTown: "",
+        lines: []
+      };
+      billCustomerInput.value = "";
+      document.getElementById("selectedCustomerInfo").textContent = "-";
+      billDateInput.value = draftBill.date;
+      renderDraftBill();
+    }
+
+    function persistCurrentDraft() {
+      const cust = customers.find(c => c.id === draftBill.customerId) || {};
+      const { totalQty, subTotal, roundOff, netAmount } = computeTotals(draftBill.lines);
+
+      const savedRecord = {
+        id: "slip_" + Date.now(),
+        billNo: draftBill.billNo,
+        date: draftBill.date,
+        customerId: draftBill.customerId,
+        customerName: cust.name || draftBill.customerName || "",
+        customerAddress: cust.address || draftBill.customerAddress || "",
+        customerTown: cust.town || draftBill.customerTown || "",
+        lines: deepCopy(draftBill.lines),
+        totalQty,
+        subTotal,
+        roundOff,
+        total: netAmount
+      };
+
+      bills.unshift(savedRecord);
+      seqCounter++;
+      saveData(STORAGE_KEYS.bills, bills);
+      saveData(STORAGE_KEYS.seqCounter, seqCounter);
+      renderSavedBills();
+      return savedRecord;
+    }
+
+    document.getElementById("clearBillBtn").addEventListener("click", resetDraftBill);
+
+    document.getElementById("saveOnlyBillBtn").addEventListener("click", () => {
+      if (draftBill.lines.length === 0) {
+        alert("Add at least one item before saving.");
+        return;
+      }
+      const saved = persistCurrentDraft();
+      alert(`Saved Seq #${saved.billNo}. You can print it anytime from Saved Slips.`);
+      resetDraftBill();
+    });
+
+    document.getElementById("printBillBtn").addEventListener("click", () => {
+      if (draftBill.lines.length === 0) {
+        alert("Add at least one item before printing.");
+        return;
+      }
+      triggerA4Portrait4UpPrint([draftBill], true);
+      persistCurrentDraft();
+      resetDraftBill();
+    });
+
+    // Saved Slips Screen
+    function renderSavedBills() {
+      const tbody = document.getElementById("savedBillsTableBody");
+      if (bills.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="muted">No saved slips yet.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = bills
+        .map(b => `
+          <tr>
+            <td>${escapeHtml(b.billNo)}</td>
+            <td>${escapeHtml(formatDateDDMMYYYY(b.date))}</td>
+            <td>${escapeHtml(b.customerName)}</td>
+            <td>${b.lines.length}</td>
+            <td class="num">${fmtIndian(b.total)}</td>
+            <td class="inline-actions">
+              <button class="btn btn-secondary btn-sm" onclick="previewSavedBill('${b.id}')">Preview / Print</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteSavedBill('${b.id}')">Delete</button>
+            </td>
+          </tr>
+        `)
+        .join("");
+    }
+
+    function previewSavedBill(billId) {
+      const found = bills.find(b => b.id === billId);
+      if (!found) return;
+      renderReceiptPreview(found);
+      if (confirm(`Showing Seq #${found.billNo} on preview. Print 2 copies (Customer + Shop) now?`)) {
+        triggerA4Portrait4UpPrint([found], true);
+      }
+    }
+
+    // Export Saved Slips (.json)
+    document.getElementById("exportBillsBtn").addEventListener("click", () => {
+      if (bills.length === 0) {
+        alert("No saved slips to export.");
+        return;
+      }
+      const payload = { bills, exportedAt: new Date().toISOString() };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `ktc-slips-${todayISO()}.json`;
+      a.click();
+    });
+
+    // Import Saved Slips (.json)
+    const importBillsFileEl = document.getElementById("importBillsFile");
+    document.getElementById("importBillsBtn").addEventListener("click", () => importBillsFileEl.click());
+    importBillsFileEl.addEventListener("change", async e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        const incoming = Array.isArray(data) ? data : data.bills;
+        if (!Array.isArray(incoming)) throw new Error("Invalid slips file.");
+
+        const existingIds = new Set(bills.map(b => b.id));
+        const newBills = incoming.filter(b => b && b.id && !existingIds.has(b.id));
+
+        bills = [...newBills, ...bills];
+        saveData(STORAGE_KEYS.bills, bills);
+        renderSavedBills();
+        alert(`Imported ${newBills.length} new slip(s).`);
+      } catch (err) {
+        alert("Import failed: " + err.message);
+      }
+      importBillsFileEl.value = "";
+    });
+
+    // Print All Saved Slips: 2x2 A4 Portrait
+    document.getElementById("printAllBillsBtn").addEventListener("click", () => {
+      if (bills.length === 0) {
+        alert("No saved slips to print.");
+        return;
+      }
+      const needSecondCopy = confirm(
+        "Do you need a SECOND COPY (Shop Copy) for each slip?\n\n" +
+        "• Click OK = 2 Slips per A4 sheet (Customer + Shop Copy for each)\n" +
+        "• Click Cancel = 4 Different Slips per A4 sheet (1 copy each)"
+      );
+      const ordered = [...bills].reverse();
+      triggerA4Portrait4UpPrint(ordered, needSecondCopy);
+    });
+
+    function deleteSavedBill(billId) {
+      if (!confirm("Delete this saved slip permanently?")) return;
+      bills = bills.filter(b => b.id !== billId);
+      saveData(STORAGE_KEYS.bills, bills);
+      renderSavedBills();
+    }
+
+    // Items CRUD (Auto-Syncs with PIN)
+    const itemForm = document.getElementById("itemForm");
+    const editItemId = document.getElementById("editItemId");
+    const itemNameInput = document.getElementById("itemNameInput");
+    const itemRateInput = document.getElementById("itemRateInput");
+
+    itemForm.addEventListener("submit", async e => {
+      e.preventDefault();
+      const name = itemNameInput.value.trim();
+      const rate = parseFloat(itemRateInput.value);
+      if (!name || isNaN(rate) || rate < 0) return;
+
+      const nextItems = editItemId.value
+        ? items.map(it => it.id === editItemId.value ? { ...it, name, rate } : it)
+        : [...items, { id: "itm_" + Date.now(), name, rate }];
+
+      const ok = await syncMastersToCloud(nextItems, customers);
+      if (ok) resetItemForm();
+    });
+
+    document.getElementById("cancelItemEditBtn").addEventListener("click", resetItemForm);
+
+    function resetItemForm() {
+      editItemId.value = "";
+      itemNameInput.value = "";
+      itemRateInput.value = "";
+      document.getElementById("itemFormTitle").textContent = "Add New Item";
+    }
+
+    function startEditItem(id) {
+      const it = items.find(x => x.id === id);
+      if (!it) return;
+      editItemId.value = it.id;
+      itemNameInput.value = it.name;
+      itemRateInput.value = it.rate;
+      document.getElementById("itemFormTitle").textContent = "Edit Item";
+    }
+
+    async function deleteItem(id) {
+      if (!confirm("Delete this item?")) return;
+      const nextItems = items.filter(x => x.id !== id);
+      await syncMastersToCloud(nextItems, customers);
+    }
+
+    function renderItems() {
+      const tbody = document.getElementById("itemsTableBody");
+      if (items.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="3" class="muted">No items found.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = items
+        .map(it => `
+          <tr>
+            <td>${escapeHtml(it.name)}</td>
+            <td class="num">${fmt(it.rate)}</td>
+            <td class="inline-actions">
+              <button class="btn btn-secondary btn-sm" onclick="startEditItem('${it.id}')">Edit</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteItem('${it.id}')">Delete</button>
+            </td>
+          </tr>
+        `)
+        .join("");
+    }
+
+    // Customers CRUD (Auto-Syncs with PIN)
+    const customerForm = document.getElementById("customerForm");
+    const editCustomerId = document.getElementById("editCustomerId");
+    const customerNameInput = document.getElementById("customerNameInput");
+    const customerAddressInput = document.getElementById("customerAddressInput");
+    const customerTownInput = document.getElementById("customerTownInput");
+
+    customerForm.addEventListener("submit", async e => {
+      e.preventDefault();
+      const name = customerNameInput.value.trim();
+      const address = customerAddressInput.value.trim();
+      const town = customerTownInput.value.trim();
+      if (!name) return;
+
+      const nextCustomers = editCustomerId.value
+        ? customers.map(c => c.id === editCustomerId.value ? { ...c, name, address, town } : c)
+        : [...customers, { id: "cust_" + Date.now(), name, address, town }];
+
+      const ok = await syncMastersToCloud(items, nextCustomers);
+      if (ok) {
+        resetCustomerForm();
+        syncCustomerFromInput();
+      }
+    });
+
+    document.getElementById("cancelCustomerEditBtn").addEventListener("click", resetCustomerForm);
+
+    function resetCustomerForm() {
+      editCustomerId.value = "";
+      customerNameInput.value = "";
+      customerAddressInput.value = "";
+      customerTownInput.value = "";
+      document.getElementById("customerFormTitle").textContent = "Add New Customer";
+    }
+
+    function startEditCustomer(id) {
+      const c = customers.find(x => x.id === id);
+      if (!c) return;
+      editCustomerId.value = c.id;
+      customerNameInput.value = c.name;
+      customerAddressInput.value = c.address || "";
+      customerTownInput.value = c.town || "";
+      document.getElementById("customerFormTitle").textContent = "Edit Customer";
+    }
+
+    async function deleteCustomer(id) {
+      if (!confirm("Delete this customer?")) return;
+      const nextCustomers = customers.filter(c => c.id !== id);
+      const ok = await syncMastersToCloud(items, nextCustomers);
+      if (ok) syncCustomerFromInput();
+    }
+
+    function renderCustomers() {
+      const tbody = document.getElementById("customersTableBody");
+      if (customers.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="muted">No customers found.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = customers
+        .map(c => `
+          <tr>
+            <td>${escapeHtml(c.name)}</td>
+            <td>${escapeHtml(c.address || "-")}</td>
+            <td>${escapeHtml(c.town || "-")}</td>
+            <td class="inline-actions">
+              <button class="btn btn-secondary btn-sm" onclick="startEditCustomer('${c.id}')">Edit</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteCustomer('${c.id}')">Delete</button>
+            </td>
+          </tr>
+        `)
+        .join("");
+    }
+
+    // Initial render & auto-pull
+    billDateInput.value = draftBill.date;
+    renderDraftBill();
+    renderSavedBills();
+    renderItems();
+    renderCustomers();
+    pullMastersFromCloud();
+  </script>
+</body>
+</html>
