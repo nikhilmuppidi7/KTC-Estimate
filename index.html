@@ -575,7 +575,7 @@
       flex-wrap: wrap;
     }
 
-    /* Dedicated A4 Portrait 4-Up Print Container */
+    /* Dedicated Print Container */
     #print-root {
       display: none;
     }
@@ -642,7 +642,7 @@
       }
     }
 
-    /* PRINT: Locked to A4 Portrait (21cm x 29.6cm), 2x2 Grid (4 slips per sheet) */
+    /* PRINT: Locked to A4 Portrait (21cm x 29.6cm), 2x2 Grid (4 slips per sheet) + Full-Page Reports */
     @media print {
       @page {
         size: A4 portrait;
@@ -705,6 +705,50 @@
         transform: none !important;
         margin: 0 !important;
       }
+
+      .report-print-page {
+        width: 21cm;
+        padding: 1.2cm;
+        font-family: Arial, Helvetica, sans-serif;
+        color: #000;
+        background: #fff;
+      }
+
+      .report-print-page h2 {
+        margin: 0 0 4px 0;
+        font-size: 16px;
+        text-align: center;
+      }
+
+      .report-print-page .rp-sub {
+        text-align: center;
+        font-size: 11px;
+        margin-bottom: 14px;
+        color: #333;
+      }
+
+      .report-print-page table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 11px;
+      }
+
+      .report-print-page th,
+      .report-print-page td {
+        border: 1px solid #000;
+        padding: 5px 6px;
+        text-align: left;
+      }
+
+      .report-print-page th.num,
+      .report-print-page td.num {
+        text-align: right;
+      }
+
+      .report-print-page tfoot td {
+        font-weight: 700;
+        background: #f1f5f9;
+      }
     }
   </style>
 </head>
@@ -734,6 +778,7 @@
           <button class="nav-btn active" data-screen="billingScreen">New Entry</button>
           <button class="nav-btn mobile-only-tab" data-screen="mobilePreview">Preview</button>
           <button class="nav-btn" data-screen="savedBillsScreen">Saved Slips</button>
+          <button class="nav-btn" data-screen="reportsScreen">Reports</button>
           <button class="nav-btn" data-screen="itemsScreen">Items</button>
           <button class="nav-btn" data-screen="customersScreen">Customers</button>
         </div>
@@ -851,6 +896,84 @@
           </div>
         </section>
 
+        <!-- SCREEN 2B: REPORTS -->
+        <section id="reportsScreen" class="screen">
+          <div class="card">
+            <div class="card-header-row">
+              <h2>Reports Filter</h2>
+              <div class="inline-actions">
+                <button id="repTodayBtn" class="btn btn-secondary btn-sm" type="button">Today</button>
+                <button id="repAllBtn" class="btn btn-secondary btn-sm" type="button">All Dates</button>
+              </div>
+            </div>
+            <div class="grid-form">
+              <div class="field">
+                <label for="repFromDate">From Date</label>
+                <input type="date" id="repFromDate" />
+              </div>
+              <div class="field">
+                <label for="repToDate">To Date</label>
+                <input type="date" id="repToDate" />
+              </div>
+              <div class="field">
+                <label>Summary</label>
+                <div id="repSummaryText" class="muted">0 slips | ₹ 0.00</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Report 1: Slip / Invoice-wise -->
+          <div class="card">
+            <div class="card-header-row">
+              <h2>1. Slip-wise Report (Customer &amp; Amount)</h2>
+              <div class="inline-actions">
+                <button id="exportSlipRepBtn" class="btn btn-secondary btn-sm" type="button">Export CSV</button>
+                <button id="printSlipRepBtn" class="btn btn-success btn-sm" type="button">Print Report</button>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Seq #</th>
+                    <th>Date</th>
+                    <th>Customer</th>
+                    <th class="num">Total Qty</th>
+                    <th class="num">Amount (₹)</th>
+                  </tr>
+                </thead>
+                <tbody id="slipReportBody"></tbody>
+                <tfoot id="slipReportFoot"></tfoot>
+              </table>
+            </div>
+          </div>
+
+          <!-- Report 2: Item-wise -->
+          <div class="card">
+            <div class="card-header-row">
+              <h2>2. Item-wise Report (Quantity &amp; Amount)</h2>
+              <div class="inline-actions">
+                <button id="exportItemRepBtn" class="btn btn-secondary btn-sm" type="button">Export CSV</button>
+                <button id="printItemRepBtn" class="btn btn-success btn-sm" type="button">Print Report</button>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>S.No</th>
+                    <th>Item Name</th>
+                    <th class="num">Total Qty</th>
+                    <th class="num">Total Value (₹)</th>
+                  </tr>
+                </thead>
+                <tbody id="itemReportBody"></tbody>
+                <tfoot id="itemReportFoot"></tfoot>
+              </table>
+            </div>
+          </div>
+        </section>
+
         <!-- SCREEN 3: ADD / EDIT ITEMS -->
         <section id="itemsScreen" class="screen">
           <div class="card">
@@ -860,7 +983,7 @@
               <div class="grid-form">
                 <div class="field field-wide">
                   <label for="itemNameInput">Item Name</label>
-                  <input type="text" id="itemNameInput" required placeholder="e.g., Item Name" />
+                  <input type="text" id="itemNameInput" required placeholder="e.g., RICE" />
                 </div>
                 <div class="field">
                   <label for="itemRateInput">Default Rate</label>
@@ -900,7 +1023,7 @@
               <div class="grid-form">
                 <div class="field">
                   <label for="customerNameInput">Customer Name</label>
-                  <input type="text" id="customerNameInput" required placeholder="e.g., Customer Name" />
+                  <input type="text" id="customerNameInput" required placeholder="e.g., KTC" />
                 </div>
                 <div class="field">
                   <label for="customerAddressInput">Address (Optional)</label>
@@ -908,7 +1031,7 @@
                 </div>
                 <div class="field">
                   <label for="customerTownInput">Town</label>
-                  <input type="text" id="customerTownInput" placeholder="e.g., Town Name" />
+                  <input type="text" id="customerTownInput" placeholder="e.g., PAMARRU" />
                 </div>
               </div>
               <div class="section-actions-right">
@@ -939,7 +1062,7 @@
     </main>
   </div>
 
-  <!-- DEDICATED A4 PORTRAIT 4-UP PRINT CONTAINER -->
+  <!-- DEDICATED PRINT CONTAINER -->
   <div id="print-root"></div>
 
   <script>
@@ -1124,6 +1247,8 @@
           document.getElementById(btn.dataset.screen).classList.add("active");
           if (btn.dataset.screen === "billingScreen") {
             renderReceiptPreview(draftBill);
+          } else if (btn.dataset.screen === "reportsScreen") {
+            renderReports();
           }
         }
       });
@@ -1561,6 +1686,7 @@
       saveData(STORAGE_KEYS.bills, bills);
       saveData(STORAGE_KEYS.seqCounter, seqCounter);
       renderSavedBills();
+      renderReports();
       return savedRecord;
     }
 
@@ -1651,6 +1777,7 @@
         bills = [...newBills, ...bills];
         saveData(STORAGE_KEYS.bills, bills);
         renderSavedBills();
+        renderReports();
         alert(`Imported ${newBills.length} new slip(s).`);
       } catch (err) {
         alert("Import failed: " + err.message);
@@ -1678,7 +1805,200 @@
       bills = bills.filter(b => b.id !== billId);
       saveData(STORAGE_KEYS.bills, bills);
       renderSavedBills();
+      renderReports();
     }
+
+    // REPORTS (Slip-wise & Item-wise)
+    const repFromDate = document.getElementById("repFromDate");
+    const repToDate = document.getElementById("repToDate");
+
+    function getFilteredSlips() {
+      const from = repFromDate.value;
+      const to = repToDate.value;
+      return bills.filter(b => {
+        if (from && b.date < from) return false;
+        if (to && b.date > to) return false;
+        return true;
+      }).slice().reverse();
+    }
+
+    function buildItemAggregation(filteredSlips) {
+      const map = new Map();
+      for (const b of filteredSlips) {
+        for (const l of (b.lines || [])) {
+          const key = (l.itemName || "").trim().toLowerCase();
+          if (!key) continue;
+          const prev = map.get(key) || { name: l.itemName.trim(), qty: 0, value: 0 };
+          prev.qty = +(prev.qty + Number(l.qty || 0)).toFixed(2);
+          prev.value = +(prev.value + Number(l.cost || 0)).toFixed(2);
+          map.set(key, prev);
+        }
+      }
+      return Array.from(map.values()).sort((a, b) => b.qty - a.qty);
+    }
+
+    function renderReports() {
+      const filtered = getFilteredSlips();
+
+      // 1. Slip-wise Report
+      const slipBody = document.getElementById("slipReportBody");
+      const slipFoot = document.getElementById("slipReportFoot");
+      let grandQty = 0;
+      let grandAmt = 0;
+
+      if (filtered.length === 0) {
+        slipBody.innerHTML = `<tr><td colspan="5" class="muted">No slips found for this date range.</td></tr>`;
+        slipFoot.innerHTML = "";
+      } else {
+        slipBody.innerHTML = filtered.map(b => {
+          const qty = b.totalQty != null
+            ? Number(b.totalQty)
+            : (b.lines || []).reduce((s, l) => s + Number(l.qty || 0), 0);
+          grandQty += qty;
+          grandAmt += Number(b.total || 0);
+          return `
+            <tr>
+              <td>${escapeHtml(b.billNo)}</td>
+              <td>${escapeHtml(formatDateDDMMYYYY(b.date))}</td>
+              <td>${escapeHtml(b.customerName || "-")}</td>
+              <td class="num">${fmt(qty)}</td>
+              <td class="num">${fmtIndian(b.total)}</td>
+            </tr>
+          `;
+        }).join("");
+
+        slipFoot.innerHTML = `
+          <tr style="font-weight:700; background:#f8fafc;">
+            <td colspan="3">Total (${filtered.length} Slips)</td>
+            <td class="num">${fmt(grandQty)}</td>
+            <td class="num">₹ ${fmtIndian(grandAmt)}</td>
+          </tr>
+        `;
+      }
+
+      document.getElementById("repSummaryText").textContent =
+        `${filtered.length} slip(s) | ₹ ${fmtIndian(grandAmt)}`;
+
+      // 2. Item-wise Report
+      const itemBody = document.getElementById("itemReportBody");
+      const itemFoot = document.getElementById("itemReportFoot");
+      const agg = buildItemAggregation(filtered);
+
+      if (agg.length === 0) {
+        itemBody.innerHTML = `<tr><td colspan="4" class="muted">No items sold in this date range.</td></tr>`;
+        itemFoot.innerHTML = "";
+      } else {
+        let sumQty = 0;
+        let sumVal = 0;
+        itemBody.innerHTML = agg.map((it, idx) => {
+          sumQty += it.qty;
+          sumVal += it.value;
+          return `
+            <tr>
+              <td>${idx + 1}</td>
+              <td>${escapeHtml(it.name)}</td>
+              <td class="num">${fmt(it.qty)}</td>
+              <td class="num">${fmtIndian(it.value)}</td>
+            </tr>
+          `;
+        }).join("");
+
+        itemFoot.innerHTML = `
+          <tr style="font-weight:700; background:#f8fafc;">
+            <td colspan="2">Total (${agg.length} Items)</td>
+            <td class="num">${fmt(sumQty)}</td>
+            <td class="num">₹ ${fmtIndian(sumVal)}</td>
+          </tr>
+        `;
+      }
+    }
+
+    function downloadCSV(filename, rows) {
+      const csv = rows.map(r => r.map(v => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+    }
+
+    function getReportRangeLabel() {
+      const f = repFromDate.value ? formatDateDDMMYYYY(repFromDate.value) : "Start";
+      const t = repToDate.value ? formatDateDDMMYYYY(repToDate.value) : "All";
+      return `${f} to ${t}`;
+    }
+
+    repFromDate.addEventListener("change", renderReports);
+    repToDate.addEventListener("change", renderReports);
+
+    document.getElementById("repTodayBtn").addEventListener("click", () => {
+      repFromDate.value = todayISO();
+      repToDate.value = todayISO();
+      renderReports();
+    });
+
+    document.getElementById("repAllBtn").addEventListener("click", () => {
+      repFromDate.value = "";
+      repToDate.value = "";
+      renderReports();
+    });
+
+    document.getElementById("exportSlipRepBtn").addEventListener("click", () => {
+      const filtered = getFilteredSlips();
+      if (filtered.length === 0) { alert("No data to export."); return; }
+      const rows = [["Seq #", "Date", "Customer", "Total Qty", "Net Amount"]];
+      filtered.forEach(b => {
+        const qty = b.totalQty != null ? Number(b.totalQty) : (b.lines || []).reduce((s, l) => s + Number(l.qty || 0), 0);
+        rows.push([b.billNo, formatDateDDMMYYYY(b.date), b.customerName || "", fmt(qty), fmt(b.total)]);
+      });
+      downloadCSV(`ktc-slip-report-${todayISO()}.csv`, rows);
+    });
+
+    document.getElementById("exportItemRepBtn").addEventListener("click", () => {
+      const agg = buildItemAggregation(getFilteredSlips());
+      if (agg.length === 0) { alert("No data to export."); return; }
+      const rows = [["S.No", "Item Name", "Qty Sold", "Total Value"]];
+      agg.forEach((it, i) => rows.push([i + 1, it.name, fmt(it.qty), fmt(it.value)]));
+      downloadCSV(`ktc-item-report-${todayISO()}.csv`, rows);
+    });
+
+    document.getElementById("printSlipRepBtn").addEventListener("click", () => {
+      const filtered = getFilteredSlips();
+      if (filtered.length === 0) { alert("No data to print."); return; }
+      document.getElementById("print-root").innerHTML = `
+        <div class="report-print-page">
+          <h2>KTC — SLIP-WISE REPORT</h2>
+          <div class="rp-sub">Period: ${escapeHtml(getReportRangeLabel())}</div>
+          <table>
+            <thead>
+              <tr><th>Seq #</th><th>Date</th><th>Customer</th><th class="num">Total Qty</th><th class="num">Amount (₹)</th></tr>
+            </thead>
+            <tbody>${document.getElementById("slipReportBody").innerHTML}</tbody>
+            <tfoot>${document.getElementById("slipReportFoot").innerHTML}</tfoot>
+          </table>
+        </div>
+      `;
+      window.print();
+    });
+
+    document.getElementById("printItemRepBtn").addEventListener("click", () => {
+      const agg = buildItemAggregation(getFilteredSlips());
+      if (agg.length === 0) { alert("No data to print."); return; }
+      document.getElementById("print-root").innerHTML = `
+        <div class="report-print-page">
+          <h2>KTC — ITEM-WISE SALES REPORT</h2>
+          <div class="rp-sub">Period: ${escapeHtml(getReportRangeLabel())}</div>
+          <table>
+            <thead>
+              <tr><th>S.No</th><th>Item Name</th><th class="num">Qty Sold</th><th class="num">Total Value (₹)</th></tr>
+            </thead>
+            <tbody>${document.getElementById("itemReportBody").innerHTML}</tbody>
+            <tfoot>${document.getElementById("itemReportFoot").innerHTML}</tfoot>
+          </table>
+        </div>
+      `;
+      window.print();
+    });
 
     // Items CRUD (Auto-Syncs with PIN)
     const itemForm = document.getElementById("itemForm");
@@ -1821,6 +2141,7 @@
     billDateInput.value = draftBill.date;
     renderDraftBill();
     renderSavedBills();
+    renderReports();
     renderItems();
     renderCustomers();
     pullMastersFromCloud();
