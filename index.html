@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>KTC - Estimate Slips</title>
+  <title>KTC - Estimate Slip</title>
   <style>
     :root {
       --bg: #f2f5f9;
@@ -173,6 +173,12 @@
       border-right: none;
     }
 
+    .bill-table td.part-cell {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
     .bill-table thead th {
       border-bottom: 1px solid #000;
       font-weight: 600;
@@ -210,6 +216,12 @@
     .bill-table tfoot td.total-val-cell {
       border-top: 1px solid #000;
       font-weight: 600;
+    }
+
+    .discount-row {
+      text-align: right;
+      font-size: 9.5px;
+      padding: 2px 3px 0 0;
     }
 
     .roundoff-row {
@@ -405,6 +417,18 @@
       align-items: end;
     }
 
+    /* Dedicated Line Entry Layout: Full-width Item row + 4 balanced numeric fields */
+    .line-entry-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+
+    .line-entry-grid .field-full {
+      grid-column: 1 / -1;
+    }
+
     .field {
       display: flex;
       flex-direction: column;
@@ -423,7 +447,7 @@
       color: var(--muted);
     }
 
-    input {
+    input:not([type="checkbox"]) {
       padding: 10px 12px;
       border: 1px solid var(--border);
       border-radius: 6px;
@@ -434,12 +458,47 @@
       min-height: 42px;
     }
 
-    input:focus {
+    input[readonly] {
+      background: #f8fafc;
+      color: var(--muted);
+    }
+
+    input:not([type="checkbox"]):focus {
       outline: 2px solid rgba(37, 99, 235, 0.25);
       border-color: var(--primary);
     }
 
-    /* Custom Touch-Friendly Search Dropdown */
+    input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      cursor: pointer;
+      accent-color: var(--primary);
+      margin: 0;
+      vertical-align: middle;
+    }
+
+    .range-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 10px 0 12px;
+      padding: 8px 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+
+    .range-bar input[type="number"] {
+      width: 78px;
+      min-width: 78px;
+      min-height: 34px;
+      padding: 5px 8px;
+      font-size: 13px;
+    }
+
+    /* Custom Touch & Keyboard Friendly Search Dropdown */
     .ac-list {
       display: none;
       position: absolute;
@@ -478,12 +537,14 @@
     .ac-item.active {
       background: #eff6ff;
       color: var(--primary);
+      font-weight: 600;
     }
 
     .ac-sub {
       font-size: 12px;
       color: var(--muted);
       margin-left: 8px;
+      font-weight: 400;
     }
 
     .btn {
@@ -495,6 +556,11 @@
       cursor: pointer;
       min-height: 42px;
       white-space: nowrap;
+    }
+
+    .btn:focus-visible {
+      outline: 3px solid rgba(37, 99, 235, 0.45);
+      outline-offset: 2px;
     }
 
     .btn-primary { background: var(--primary); color: #fff; }
@@ -522,7 +588,7 @@
       width: 100%;
       border-collapse: collapse;
       font-size: 14px;
-      min-width: 500px;
+      min-width: 560px;
     }
 
     table.data-table th, table.data-table td {
@@ -535,6 +601,57 @@
       color: var(--muted);
       font-size: 12px;
       text-transform: uppercase;
+    }
+
+    /* Section 3 Line Items Table Column Widths */
+    table.draft-lines-table {
+      table-layout: fixed;
+      min-width: 620px;
+    }
+
+    table.draft-lines-table th.d-col-sno,
+    table.draft-lines-table td.d-col-sno {
+      width: 7%;
+    }
+
+    table.draft-lines-table th.d-col-part,
+    table.draft-lines-table td.d-col-part {
+      width: 27%;
+      word-break: break-word;
+    }
+
+    table.draft-lines-table th.d-col-qty,
+    table.draft-lines-table td.d-col-qty {
+      width: 10%;
+    }
+
+    table.draft-lines-table th.d-col-rate,
+    table.draft-lines-table td.d-col-rate {
+      width: 12%;
+    }
+
+    table.draft-lines-table th.d-col-val,
+    table.draft-lines-table td.d-col-val {
+      width: 13%;
+    }
+
+    table.draft-lines-table th.d-col-disc,
+    table.draft-lines-table td.d-col-disc {
+      width: 12%;
+    }
+
+    table.draft-lines-table th.d-col-act,
+    table.draft-lines-table td.d-col-act {
+      width: 19%;
+    }
+
+    table.draft-lines-table td.d-col-act.inline-actions {
+      flex-wrap: nowrap;
+    }
+
+    .chk-col {
+      width: 38px;
+      text-align: center !important;
     }
 
     .num {
@@ -551,15 +668,22 @@
       flex-wrap: wrap;
     }
 
+    .actions-row .inline-actions {
+      margin-left: auto;
+      justify-content: flex-end;
+    }
+
     .total-box {
       font-size: 17px;
       font-weight: 700;
       display: flex;
       gap: 16px;
       flex-wrap: wrap;
+      align-items: center;
     }
 
-    .total-qty-pill {
+    .total-qty-pill,
+    .total-disc-pill {
       color: var(--muted);
       font-weight: 600;
     }
@@ -623,6 +747,10 @@
 
       .grid-form {
         grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      }
+
+      .line-entry-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
       }
 
       .field-wide {
@@ -767,7 +895,7 @@
           <span class="brand-logo">KTC</span>
           <div class="brand-text">
             <span class="brand-name">Kanaka Durga Trading CO</span>
-            <span class="brand-sub">Estimate Slip</span>
+            <span class="brand-sub">Estimate Slips</span>
           </div>
         </div>
         <span id="syncBadge" class="sync-badge">Local Mode</span>
@@ -797,7 +925,7 @@
               </div>
               <div class="field">
                 <label for="billDateInput">Date</label>
-                <input type="date" id="billDateInput" />
+                <input type="date" id="billDateInput" tabindex="-1" />
               </div>
               <div class="field">
                 <label>Town / Address</label>
@@ -807,9 +935,9 @@
           </div>
 
           <div class="card">
-            <h2 id="lineEntryHeading">2. Add Item, Quantity &amp; Rate</h2>
-            <div class="grid-form">
-              <div class="field field-wide">
+            <h2 id="lineEntryHeading">2. Add Item, Quantity, Rate &amp; Discount</h2>
+            <div class="line-entry-grid">
+              <div class="field field-full">
                 <label for="billItemInput">Item (Type to search)</label>
                 <input id="billItemInput" placeholder="Tap or type item name..." autocomplete="off" />
                 <div id="itemAcList" class="ac-list"></div>
@@ -823,8 +951,12 @@
                 <input type="number" id="billRateInput" min="0" step="0.01" inputmode="decimal" />
               </div>
               <div class="field">
-                <label>Value</label>
-                <input type="text" id="billLineCostPreview" readonly value="0.00" />
+                <label for="billLineCostPreview">Value</label>
+                <input type="text" id="billLineCostPreview" readonly tabindex="-1" value="0.00" />
+              </div>
+              <div class="field">
+                <label for="billDiscountInput">Discount (₹)</label>
+                <input type="number" id="billDiscountInput" min="0" step="0.01" inputmode="decimal" value="0" />
               </div>
             </div>
             <div class="section-actions-right">
@@ -836,15 +968,16 @@
           <div class="card">
             <h2>3. Items &amp; Print</h2>
             <div class="table-scroll">
-              <table class="data-table">
+              <table class="data-table draft-lines-table">
                 <thead>
                   <tr>
-                    <th>S.No</th>
-                    <th>Particulars</th>
-                    <th class="num">Qty</th>
-                    <th class="num">Rate</th>
-                    <th class="num">Value</th>
-                    <th>Action</th>
+                    <th class="d-col-sno">S.No</th>
+                    <th class="d-col-part">Particulars</th>
+                    <th class="d-col-qty num">Qty</th>
+                    <th class="d-col-rate num">Rate</th>
+                    <th class="d-col-val num">Value</th>
+                    <th class="d-col-disc num">Discount</th>
+                    <th class="d-col-act">Action</th>
                   </tr>
                 </thead>
                 <tbody id="billLinesTableBody"></tbody>
@@ -854,6 +987,7 @@
             <div class="actions-row">
               <div class="total-box">
                 <span class="total-qty-pill">Total Qty: <span id="billTotalQtyDisplay">0.00</span></span>
+                <span class="total-disc-pill">Total Discount: ₹ <span id="billTotalDiscountDisplay">0.00</span></span>
                 <span>Net Amount: ₹ <span id="billTotalDisplay">0.00</span></span>
               </div>
               <div class="inline-actions">
@@ -874,14 +1008,26 @@
                 <button id="exportBillsBtn" class="btn btn-secondary btn-sm" type="button">Export</button>
                 <button id="importBillsBtn" class="btn btn-secondary btn-sm" type="button">Import</button>
                 <input type="file" id="importBillsFile" accept=".json" style="display:none;" />
-                <button id="printAllBillsBtn" class="btn btn-success btn-sm" type="button">Print All Saved</button>
+                <button id="printSelectedBillsBtn" class="btn btn-success btn-sm" type="button">Print Selected (0)</button>
+                <button id="removeAllBillsBtn" class="btn btn-danger btn-sm" type="button">Remove All</button>
               </div>
             </div>
-            <p class="muted">Slips stay only on this browser. Export from the shop phone and import on the PC to batch print (4 per A4 Portrait).</p>
+            <p class="muted">Slips stay only on this browser. Tick checkboxes, use Seq# range select, or import to batch print (4 per A4 Portrait).</p>
+
+            <div class="range-bar">
+              <span><strong>Seq Range:</strong></span>
+              <input type="number" id="rangeFromSeq" min="1" step="1" placeholder="From #" />
+              <span>to</span>
+              <input type="number" id="rangeToSeq" min="1" step="1" placeholder="To #" />
+              <button id="selectRangeBtn" class="btn btn-secondary btn-sm" type="button">Select Range</button>
+              <button id="clearSelectionBtn" class="btn btn-secondary btn-sm" type="button">Clear Selection</button>
+            </div>
+
             <div class="table-scroll">
               <table class="data-table">
                 <thead>
                   <tr>
+                    <th class="chk-col"><input type="checkbox" id="selectAllSlipsCheckbox" title="Select / Deselect All" /></th>
                     <th>Seq #</th>
                     <th>Date</th>
                     <th>Customer</th>
@@ -951,7 +1097,7 @@
           <!-- Report 2: Item-wise -->
           <div class="card">
             <div class="card-header-row">
-              <h2>2. Item-wise Report (Quantity &amp; Amount)</h2>
+              <h2>2. Item-wise Report</h2>
               <div class="inline-actions">
                 <button id="exportItemRepBtn" class="btn btn-secondary btn-sm" type="button">Export CSV</button>
                 <button id="printItemRepBtn" class="btn btn-success btn-sm" type="button">Print Report</button>
@@ -983,7 +1129,7 @@
               <div class="grid-form">
                 <div class="field field-wide">
                   <label for="itemNameInput">Item Name</label>
-                  <input type="text" id="itemNameInput" required placeholder="e.g., RICE" />
+                  <input type="text" id="itemNameInput" required placeholder="e.g., Item Name" />
                 </div>
                 <div class="field">
                   <label for="itemRateInput">Default Rate</label>
@@ -1023,7 +1169,7 @@
               <div class="grid-form">
                 <div class="field">
                   <label for="customerNameInput">Customer Name</label>
-                  <input type="text" id="customerNameInput" required placeholder="e.g., KTC" />
+                  <input type="text" id="customerNameInput" required placeholder="e.g., Customer Name" />
                 </div>
                 <div class="field">
                   <label for="customerAddressInput">Address (Optional)</label>
@@ -1031,7 +1177,7 @@
                 </div>
                 <div class="field">
                   <label for="customerTownInput">Town</label>
-                  <input type="text" id="customerTownInput" placeholder="e.g., PAMARRU" />
+                  <input type="text" id="customerTownInput" placeholder="e.g., Town Name" />
                 </div>
               </div>
               <div class="section-actions-right">
@@ -1066,10 +1212,10 @@
   <div id="print-root"></div>
 
   <script>
-    const ITEMS_PER_PAGE = 11;
+    const ITEMS_PER_PAGE = 15;
 
     // Paste your deployed Google Apps Script /exec URL below:
-    const DEFAULT_SYNC_URL = "https://script.google.com/macros/s/AKfycbwAY_2GgyXCEWz8RTEwZtVRy54NV6-hn7cu-Xdj0kwvj0FtJg2zt-EN72OYGvDqrKBt/exec";
+    const DEFAULT_SYNC_URL = "";
 
     const STORAGE_KEYS = {
       items: "ktc_items_v1",
@@ -1100,14 +1246,27 @@
       }
     }
 
+    // Storage Quota Safety Guard
     function saveData(key, value) {
-      localStorage.setItem(key, JSON.stringify(value));
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+        return true;
+      } catch (err) {
+        const isQuota = err && (err.name === "QuotaExceededError" || err.code === 22 || err.code === 1014);
+        alert(
+          isQuota
+            ? "Browser storage is full! Please Export saved slips from Saved Slips and remove older slips to free space."
+            : "Could not save data to browser storage (" + (err && err.message ? err.message : "storage error") + ")."
+        );
+        return false;
+      }
     }
 
     let items = loadData(STORAGE_KEYS.items, defaultItems);
     let customers = loadData(STORAGE_KEYS.customers, defaultCustomers);
     let bills = loadData(STORAGE_KEYS.bills, []);
     let seqCounter = loadData(STORAGE_KEYS.seqCounter, 1);
+    let selectedSlipIds = new Set();
 
     let sessionPin = ""; // Kept in memory only for the current session
     let editingLineId = null;
@@ -1185,10 +1344,11 @@
     // Auto-Push Masters to Google Sheets with PIN validation
     async function syncMastersToCloud(nextItems, nextCustomers) {
       if (!DEFAULT_SYNC_URL) {
+        if (!saveData(STORAGE_KEYS.items, nextItems) || !saveData(STORAGE_KEYS.customers, nextCustomers)) {
+          return false;
+        }
         items = nextItems;
         customers = nextCustomers;
-        saveData(STORAGE_KEYS.items, items);
-        saveData(STORAGE_KEYS.customers, customers);
         renderItems();
         renderCustomers();
         return true;
@@ -1254,21 +1414,51 @@
       });
     });
 
-    // Touch-Friendly Autocomplete
-    function attachAutocomplete(inputEl, listEl, getList, getLabel, getSub, onSelect) {
+    // Touch + Keyboard Friendly Autocomplete
+    function attachAutocomplete(inputEl, listEl, getList, getLabel, getSub, onSelect, onAfterSelect) {
+      let currentMatches = [];
+      let activeIndex = -1;
+
+      function highlightActive() {
+        const rows = listEl.querySelectorAll(".ac-item");
+        rows.forEach((row, idx) => {
+          const isMatch = idx === activeIndex;
+          row.classList.toggle("active", isMatch);
+          if (isMatch) {
+            row.scrollIntoView({ block: "nearest" });
+          }
+        });
+      }
+
+      function closeList() {
+        listEl.classList.remove("open");
+        activeIndex = -1;
+      }
+
+      function chooseMatch(match) {
+        if (!match) return;
+        onSelect(match);
+        closeList();
+        if (typeof onAfterSelect === "function") {
+          onAfterSelect();
+        }
+      }
+
       function renderList(query) {
         const q = (query || "").trim().toLowerCase();
-        const matches = getList().filter(x =>
+        currentMatches = getList().filter(x =>
           getLabel(x).toLowerCase().includes(q) || (getSub(x) || "").toLowerCase().includes(q)
         ).slice(0, 30);
 
-        if (matches.length === 0) {
-          listEl.classList.remove("open");
+        activeIndex = currentMatches.length > 0 ? 0 : -1;
+
+        if (currentMatches.length === 0) {
+          closeList();
           return;
         }
 
-        listEl.innerHTML = matches.map((m, idx) => `
-          <div class="ac-item" data-idx="${idx}">
+        listEl.innerHTML = currentMatches.map((m, idx) => `
+          <div class="ac-item ${idx === 0 ? "active" : ""}" data-idx="${idx}">
             <span>${escapeHtml(getLabel(m))}</span>
             <span class="ac-sub">${escapeHtml(getSub(m) || "")}</span>
           </div>
@@ -1277,8 +1467,7 @@
         listEl.querySelectorAll(".ac-item").forEach((el, idx) => {
           el.addEventListener("pointerdown", e => {
             e.preventDefault();
-            onSelect(matches[idx]);
-            listEl.classList.remove("open");
+            chooseMatch(currentMatches[idx]);
           });
         });
 
@@ -1287,7 +1476,40 @@
 
       inputEl.addEventListener("focus", () => renderList(inputEl.value));
       inputEl.addEventListener("input", () => renderList(inputEl.value));
-      inputEl.addEventListener("blur", () => setTimeout(() => listEl.classList.remove("open"), 150));
+      inputEl.addEventListener("blur", () => setTimeout(closeList, 150));
+
+      inputEl.addEventListener("keydown", e => {
+        const isOpen = listEl.classList.contains("open") && currentMatches.length > 0;
+
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          if (!isOpen) {
+            renderList(inputEl.value);
+            return;
+          }
+          activeIndex = (activeIndex + 1) % currentMatches.length;
+          highlightActive();
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          if (!isOpen) {
+            renderList(inputEl.value);
+            return;
+          }
+          activeIndex = (activeIndex - 1 + currentMatches.length) % currentMatches.length;
+          highlightActive();
+        } else if (e.key === "Escape") {
+          closeList();
+        } else if (e.key === "Enter") {
+          if (isOpen) {
+            e.preventDefault();
+            const picked = currentMatches[activeIndex >= 0 ? activeIndex : 0];
+            chooseMatch(picked);
+          } else if (typeof onAfterSelect === "function") {
+            e.preventDefault();
+            onAfterSelect();
+          }
+        }
+      });
     }
 
     const billCustomerInput = document.getElementById("billCustomerInput");
@@ -1297,6 +1519,7 @@
     const itemAcList = document.getElementById("itemAcList");
     const billQtyInput = document.getElementById("billQtyInput");
     const billRateInput = document.getElementById("billRateInput");
+    const billDiscountInput = document.getElementById("billDiscountInput");
     const billLineCostPreview = document.getElementById("billLineCostPreview");
     const addLineItemBtn = document.getElementById("addLineItemBtn");
     const cancelLineEditBtn = document.getElementById("cancelLineEditBtn");
@@ -1311,6 +1534,9 @@
       c => {
         billCustomerInput.value = c.name;
         syncCustomerFromInput();
+      },
+      () => {
+        billItemInput.focus();
       }
     );
 
@@ -1324,6 +1550,8 @@
         billItemInput.value = it.name;
         billRateInput.value = it.rate;
         updateLineCostPreview();
+      },
+      () => {
         billQtyInput.focus();
         billQtyInput.select();
       }
@@ -1374,33 +1602,51 @@
     });
 
     billRateInput.addEventListener("focus", () => billRateInput.select());
+    billDiscountInput.addEventListener("focus", () => billDiscountInput.select());
     billQtyInput.addEventListener("input", updateLineCostPreview);
     billRateInput.addEventListener("input", updateLineCostPreview);
 
-    billItemInput.addEventListener("keydown", e => {
-      if (e.key === "Enter") { e.preventDefault(); billQtyInput.focus(); billQtyInput.select(); }
-    });
     billQtyInput.addEventListener("keydown", e => {
       if (e.key === "Enter") { e.preventDefault(); billRateInput.focus(); }
     });
     billRateInput.addEventListener("keydown", e => {
-      if (e.key === "Enter") { e.preventDefault(); addLineItemBtn.click(); }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        billDiscountInput.focus();
+        billDiscountInput.select();
+      }
     });
+    // First Enter on Discount focuses Add Item button; second Enter triggers Add Item
+    billDiscountInput.addEventListener("keydown", e => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        addLineItemBtn.focus();
+      }
+    });
+
+    function calcLineAmounts(qty, rate, flatDiscount) {
+      const safeQty = Math.max(0, Number(qty) || 0);
+      const safeRate = Math.max(0, Number(rate) || 0);
+      const lineDiscount = +Math.max(0, Number(flatDiscount) || 0).toFixed(2);
+      const cost = +(safeQty * safeRate).toFixed(2);
+      return { lineDiscount, cost };
+    }
 
     function updateLineCostPreview() {
       const qty = parseFloat(billQtyInput.value) || 0;
       const rate = parseFloat(billRateInput.value) || 0;
-      billLineCostPreview.value = fmt(qty * rate);
+      billLineCostPreview.value = fmt(calcLineAmounts(qty, rate, 0).cost);
     }
 
     function resetLineEntryForm() {
       editingLineId = null;
-      lineEntryHeading.textContent = "2. Add Item, Quantity & Rate";
+      lineEntryHeading.textContent = "2. Add Item, Quantity, Rate & Discount";
       addLineItemBtn.textContent = "Add Item";
       cancelLineEditBtn.style.display = "none";
       billItemInput.value = "";
       billQtyInput.value = 1;
       billRateInput.value = "";
+      billDiscountInput.value = 0;
       updateLineCostPreview();
     }
 
@@ -1415,6 +1661,7 @@
       }
       const qty = parseFloat(billQtyInput.value);
       const rate = parseFloat(billRateInput.value);
+      const discount = parseFloat(billDiscountInput.value) || 0;
       if (!qty || qty <= 0) {
         alert("Please enter a valid quantity greater than 0.");
         billQtyInput.focus();
@@ -1425,14 +1672,19 @@
         billRateInput.focus();
         return;
       }
+      if (discount < 0) {
+        alert("Discount cannot be negative.");
+        billDiscountInput.focus();
+        return;
+      }
 
       const matched = findItemByName(itemName);
-      const cost = +(qty * rate).toFixed(2);
+      const { lineDiscount, cost } = calcLineAmounts(qty, rate, discount);
 
       if (editingLineId) {
         draftBill.lines = draftBill.lines.map(l =>
           l.id === editingLineId
-            ? { ...l, itemId: matched ? matched.id : "", itemName, qty, rate, cost }
+            ? { ...l, itemId: matched ? matched.id : "", itemName, qty, rate, discount: lineDiscount, lineDiscount, cost }
             : l
         );
       } else {
@@ -1442,6 +1694,8 @@
           itemName,
           qty,
           rate,
+          discount: lineDiscount,
+          lineDiscount,
           cost
         });
       }
@@ -1458,6 +1712,7 @@
       billItemInput.value = line.itemName;
       billQtyInput.value = line.qty;
       billRateInput.value = line.rate;
+      billDiscountInput.value = getLineDiscountAmount(line);
       updateLineCostPreview();
 
       lineEntryHeading.textContent = "2. Edit Item";
@@ -1472,28 +1727,37 @@
       renderDraftBill();
     }
 
+    function getLineDiscountAmount(line) {
+      if (line.lineDiscount != null) return Number(line.lineDiscount) || 0;
+      return Number(line.discount) || 0;
+    }
+
     function computeTotals(lines) {
-      const totalQty = +(lines || []).reduce((sum, l) => sum + Number(l.qty || 0), 0).toFixed(2);
-      const subTotal = +(lines || []).reduce((sum, l) => sum + Number(l.cost || 0), 0).toFixed(2);
+      const list = lines || [];
+      const totalQty = +list.reduce((sum, l) => sum + Number(l.qty || 0), 0).toFixed(2);
+      const totalDiscount = +list.reduce((sum, l) => sum + getLineDiscountAmount(l), 0).toFixed(2);
+      const grossTotal = +list.reduce((sum, l) => sum + Number(l.cost || 0), 0).toFixed(2);
+      const subTotal = +Math.max(0, grossTotal - totalDiscount).toFixed(2);
       const netAmount = Math.round(subTotal);
       const roundOff = +(netAmount - subTotal).toFixed(2);
-      return { totalQty, subTotal, roundOff, netAmount };
+      return { totalQty, totalDiscount, grossTotal, subTotal, roundOff, netAmount };
     }
 
     function renderDraftBill() {
       const tbody = document.getElementById("billLinesTableBody");
       if (draftBill.lines.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="muted">No items added yet.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="muted">No items added yet.</td></tr>`;
       } else {
         tbody.innerHTML = draftBill.lines
           .map((l, idx) => `
             <tr>
-              <td>${idx + 1}</td>
-              <td>${escapeHtml(l.itemName)}</td>
-              <td class="num">${fmt(l.qty)}</td>
-              <td class="num">${fmt(l.rate)}</td>
-              <td class="num">${fmt(l.cost)}</td>
-              <td class="inline-actions">
+              <td class="d-col-sno">${idx + 1}</td>
+              <td class="d-col-part">${escapeHtml(l.itemName)}</td>
+              <td class="d-col-qty num">${fmt(l.qty)}</td>
+              <td class="d-col-rate num">${fmt(l.rate)}</td>
+              <td class="d-col-val num">${fmt(l.cost)}</td>
+              <td class="d-col-disc num">${fmt(getLineDiscountAmount(l))}</td>
+              <td class="d-col-act inline-actions">
                 <button class="btn btn-secondary btn-sm" onclick="editLineItem('${l.id}')">Edit</button>
                 <button class="btn btn-danger btn-sm" onclick="removeLineItem('${l.id}')">Remove</button>
               </td>
@@ -1502,8 +1766,9 @@
           .join("");
       }
 
-      const { totalQty, netAmount } = computeTotals(draftBill.lines);
+      const { totalQty, totalDiscount, netAmount } = computeTotals(draftBill.lines);
       document.getElementById("billTotalQtyDisplay").textContent = fmt(totalQty);
+      document.getElementById("billTotalDiscountDisplay").textContent = fmtIndian(totalDiscount);
       document.getElementById("billTotalDisplay").textContent = fmtIndian(netAmount);
       renderReceiptPreview(draftBill);
     }
@@ -1517,8 +1782,11 @@
       };
 
       const allLines = billObj.lines || [];
-      const { totalQty, subTotal, roundOff, netAmount } = computeTotals(allLines);
+      const { totalQty, totalDiscount, grossTotal, roundOff, netAmount } = computeTotals(allLines);
       const roundOffStr = roundOff === 0 ? "0.00" : (roundOff > 0 ? fmt(roundOff) : `-${fmt(Math.abs(roundOff))}`);
+      const discountRowHtml = totalDiscount > 0
+        ? `<div class="discount-row">Discount: -${fmt(totalDiscount)}</div>`
+        : "";
 
       const chunks = [];
       for (let i = 0; i < allLines.length; i += ITEMS_PER_PAGE) {
@@ -1534,14 +1802,13 @@
           return `
             <tr>
               <td class="center">${sno}</td>
-              <td>${escapeHtml(l.itemName)}</td>
+              <td class="part-cell">${escapeHtml(l.itemName)}</td>
               <td class="num">${fmt(l.qty)}</td>
               <td class="num">${fmt(l.rate)}</td>
               <td class="num">${fmt(l.cost)}</td>
             </tr>
           `;
         }).join("");
-
         const pageIndicator = totalPages > 1 ? `Page ${pageIdx + 1}/${totalPages}` : "";
 
         return `
@@ -1585,12 +1852,13 @@
                       <td>Total</td>
                       <td class="num total-val-cell">${fmt(totalQty)}</td>
                       <td></td>
-                      <td class="num total-val-cell">${fmt(subTotal)}</td>
+                      <td class="num total-val-cell">${fmt(grossTotal)}</td>
                     </tr>
                   </tfoot>
                 </table>
               </div>
 
+              ${discountRowHtml}
               <div class="roundoff-row">${roundOffStr}</div>
 
               <div class="net-amount-row">
@@ -1664,7 +1932,7 @@
 
     function persistCurrentDraft() {
       const cust = customers.find(c => c.id === draftBill.customerId) || {};
-      const { totalQty, subTotal, roundOff, netAmount } = computeTotals(draftBill.lines);
+      const { totalQty, totalDiscount, subTotal, roundOff, netAmount } = computeTotals(draftBill.lines);
 
       const savedRecord = {
         id: "slip_" + Date.now(),
@@ -1676,14 +1944,19 @@
         customerTown: cust.town || draftBill.customerTown || "",
         lines: deepCopy(draftBill.lines),
         totalQty,
+        totalDiscount,
         subTotal,
         roundOff,
         total: netAmount
       };
 
-      bills.unshift(savedRecord);
-      seqCounter++;
-      saveData(STORAGE_KEYS.bills, bills);
+      const nextBills = [savedRecord, ...bills];
+      const nextSeq = seqCounter + 1;
+      if (!saveData(STORAGE_KEYS.bills, nextBills)) {
+        return null;
+      }
+      bills = nextBills;
+      seqCounter = nextSeq;
       saveData(STORAGE_KEYS.seqCounter, seqCounter);
       renderSavedBills();
       renderReports();
@@ -1698,6 +1971,7 @@
         return;
       }
       const saved = persistCurrentDraft();
+      if (!saved) return;
       alert(`Saved Seq #${saved.billNo}. You can print it anytime from Saved Slips.`);
       resetDraftBill();
     });
@@ -1708,21 +1982,119 @@
         return;
       }
       triggerA4Portrait4UpPrint([draftBill], true);
-      persistCurrentDraft();
-      resetDraftBill();
+      if (persistCurrentDraft()) {
+        resetDraftBill();
+      }
     });
 
-    // Saved Slips Screen
+    // Saved Slips Screen, Range Select & Selection Controls
+    const selectAllSlipsCheckbox = document.getElementById("selectAllSlipsCheckbox");
+    const printSelectedBillsBtn = document.getElementById("printSelectedBillsBtn");
+    const rangeFromSeqEl = document.getElementById("rangeFromSeq");
+    const rangeToSeqEl = document.getElementById("rangeToSeq");
+
+    function updateSlipSelectionControls() {
+      const validIds = new Set(bills.map(b => b.id));
+      for (const id of Array.from(selectedSlipIds)) {
+        if (!validIds.has(id)) selectedSlipIds.delete(id);
+      }
+      const count = selectedSlipIds.size;
+      printSelectedBillsBtn.textContent = `Print Selected (${count})`;
+      selectAllSlipsCheckbox.checked = bills.length > 0 && count === bills.length;
+      selectAllSlipsCheckbox.indeterminate = count > 0 && count < bills.length;
+    }
+
+    function syncRowCheckboxesFromSet() {
+      document.querySelectorAll(".slip-row-checkbox").forEach(cb => {
+        cb.checked = selectedSlipIds.has(cb.dataset.id);
+      });
+      updateSlipSelectionControls();
+    }
+
+    function toggleSlipSelection(billId, checked) {
+      if (checked) selectedSlipIds.add(billId);
+      else selectedSlipIds.delete(billId);
+      updateSlipSelectionControls();
+    }
+
+    selectAllSlipsCheckbox.addEventListener("change", () => {
+      selectedSlipIds.clear();
+      if (selectAllSlipsCheckbox.checked) {
+        for (const b of bills) selectedSlipIds.add(b.id);
+      }
+      syncRowCheckboxesFromSet();
+    });
+
+    document.getElementById("selectRangeBtn").addEventListener("click", () => {
+      if (bills.length === 0) {
+        alert("No saved slips available.");
+        return;
+      }
+      const rawFrom = parseInt(rangeFromSeqEl.value, 10);
+      const rawTo = parseInt(rangeToSeqEl.value, 10);
+      if (isNaN(rawFrom) && isNaN(rawTo)) {
+        alert("Enter a From # and/or To # sequence number.");
+        rangeFromSeqEl.focus();
+        return;
+      }
+      let fromNum = isNaN(rawFrom) ? -Infinity : rawFrom;
+      let toNum = isNaN(rawTo) ? Infinity : rawTo;
+      if (fromNum > toNum) {
+        const tmp = fromNum;
+        fromNum = toNum;
+        toNum = tmp;
+      }
+
+      let matchedCount = 0;
+      for (const b of bills) {
+        const seqNum = parseInt(b.billNo, 10);
+        if (!isNaN(seqNum) && seqNum >= fromNum && seqNum <= toNum) {
+          selectedSlipIds.add(b.id);
+          matchedCount++;
+        }
+      }
+      syncRowCheckboxesFromSet();
+      if (matchedCount === 0) {
+        alert("No saved slips matched that Seq # range.");
+      }
+    });
+
+    document.getElementById("clearSelectionBtn").addEventListener("click", () => {
+      selectedSlipIds.clear();
+      rangeFromSeqEl.value = "";
+      rangeToSeqEl.value = "";
+      syncRowCheckboxesFromSet();
+    });
+
+    printSelectedBillsBtn.addEventListener("click", () => {
+      const selected = bills.filter(b => selectedSlipIds.has(b.id));
+      if (selected.length === 0) {
+        alert("Tick checkboxes or select a Seq # range first to print.");
+        return;
+      }
+      const needSecondCopy = confirm(
+        `Print ${selected.length} selected slip(s) — do you need a SECOND COPY (Shop Copy) for each?\n\n` +
+        "• Click OK = 2 copies per slip (Customer + Shop Copy)\n" +
+        "• Click Cancel = 1 copy per slip (4 slips per A4 sheet)"
+      );
+      const ordered = selected.slice().reverse();
+      triggerA4Portrait4UpPrint(ordered, needSecondCopy);
+    });
+
     function renderSavedBills() {
       const tbody = document.getElementById("savedBillsTableBody");
       if (bills.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="muted">No saved slips yet.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="muted">No saved slips yet.</td></tr>`;
+        updateSlipSelectionControls();
         return;
       }
 
       tbody.innerHTML = bills
         .map(b => `
           <tr>
+            <td class="chk-col">
+              <input type="checkbox" class="slip-row-checkbox" data-id="${escapeHtml(b.id)}" ${selectedSlipIds.has(b.id) ? "checked" : ""} onchange="toggleSlipSelection('${b.id}', this.checked)" />
+            </td>
             <td>${escapeHtml(b.billNo)}</td>
             <td>${escapeHtml(formatDateDDMMYYYY(b.date))}</td>
             <td>${escapeHtml(b.customerName)}</td>
@@ -1735,6 +2107,8 @@
           </tr>
         `)
         .join("");
+
+      updateSlipSelectionControls();
     }
 
     function previewSavedBill(billId) {
@@ -1774,8 +2148,9 @@
         const existingIds = new Set(bills.map(b => b.id));
         const newBills = incoming.filter(b => b && b.id && !existingIds.has(b.id));
 
-        bills = [...newBills, ...bills];
-        saveData(STORAGE_KEYS.bills, bills);
+        const merged = [...newBills, ...bills];
+        if (!saveData(STORAGE_KEYS.bills, merged)) return;
+        bills = merged;
         renderSavedBills();
         renderReports();
         alert(`Imported ${newBills.length} new slip(s).`);
@@ -1785,24 +2160,35 @@
       importBillsFileEl.value = "";
     });
 
-    // Print All Saved Slips: 2x2 A4 Portrait
-    document.getElementById("printAllBillsBtn").addEventListener("click", () => {
+    // Remove All Saved Slips (Double Confirmation + Reset Sequence to 1)
+    document.getElementById("removeAllBillsBtn").addEventListener("click", () => {
       if (bills.length === 0) {
-        alert("No saved slips to print.");
+        alert("No saved slips to remove.");
         return;
       }
-      const needSecondCopy = confirm(
-        "Do you need a SECOND COPY (Shop Copy) for each slip?\n\n" +
-        "• Click OK = 2 Slips per A4 sheet (Customer + Shop Copy for each)\n" +
-        "• Click Cancel = 4 Different Slips per A4 sheet (1 copy each)"
-      );
-      const ordered = [...bills].reverse();
-      triggerA4Portrait4UpPrint(ordered, needSecondCopy);
+      const count = bills.length;
+      if (!confirm(`Remove all ${count} saved slip(s) from this device and reset Seq # to 1?`)) return;
+      if (!confirm(`ARE YOU SURE? This will permanently delete all ${count} saved slip(s) and reset Seq # back to 1. Click OK to confirm.`)) return;
+
+      bills = [];
+      selectedSlipIds.clear();
+      seqCounter = 1;
+      saveData(STORAGE_KEYS.bills, bills);
+      saveData(STORAGE_KEYS.seqCounter, seqCounter);
+
+      if (draftBill.lines.length === 0) {
+        draftBill.billNo = String(seqCounter);
+        renderDraftBill();
+      }
+      renderSavedBills();
+      renderReports();
+      alert("All saved slips removed and Seq # reset to 1.");
     });
 
     function deleteSavedBill(billId) {
       if (!confirm("Delete this saved slip permanently?")) return;
       bills = bills.filter(b => b.id !== billId);
+      selectedSlipIds.delete(billId);
       saveData(STORAGE_KEYS.bills, bills);
       renderSavedBills();
       renderReports();
@@ -1885,7 +2271,7 @@
       const agg = buildItemAggregation(filtered);
 
       if (agg.length === 0) {
-        itemBody.innerHTML = `<tr><td colspan="4" class="muted">No items sold in this date range.</td></tr>`;
+        itemBody.innerHTML = `<tr><td colspan="4" class="muted">No items quoted in this date range.</td></tr>`;
         itemFoot.innerHTML = "";
       } else {
         let sumQty = 0;
@@ -1986,11 +2372,11 @@
       if (agg.length === 0) { alert("No data to print."); return; }
       document.getElementById("print-root").innerHTML = `
         <div class="report-print-page">
-          <h2>KTC — ITEM-WISE SALES REPORT</h2>
+          <h2>KTC — ITEM-WISE REPORT</h2>
           <div class="rp-sub">Period: ${escapeHtml(getReportRangeLabel())}</div>
           <table>
             <thead>
-              <tr><th>S.No</th><th>Item Name</th><th class="num">Qty Sold</th><th class="num">Total Value (₹)</th></tr>
+              <tr><th>S.No</th><th>Item Name</th><th class="num">Total Qty</th><th class="num">Total Value (₹)</th></tr>
             </thead>
             <tbody>${document.getElementById("itemReportBody").innerHTML}</tbody>
             <tfoot>${document.getElementById("itemReportFoot").innerHTML}</tfoot>
@@ -2005,6 +2391,14 @@
     const editItemId = document.getElementById("editItemId");
     const itemNameInput = document.getElementById("itemNameInput");
     const itemRateInput = document.getElementById("itemRateInput");
+    const saveItemBtn = document.getElementById("saveItemBtn");
+
+    itemRateInput.addEventListener("keydown", e => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        saveItemBtn.focus();
+      }
+    });
 
     itemForm.addEventListener("submit", async e => {
       e.preventDefault();
@@ -2070,6 +2464,14 @@
     const customerNameInput = document.getElementById("customerNameInput");
     const customerAddressInput = document.getElementById("customerAddressInput");
     const customerTownInput = document.getElementById("customerTownInput");
+    const saveCustomerBtn = document.getElementById("saveCustomerBtn");
+
+    customerTownInput.addEventListener("keydown", e => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        saveCustomerBtn.focus();
+      }
+    });
 
     customerForm.addEventListener("submit", async e => {
       e.preventDefault();
@@ -2135,6 +2537,44 @@
           </tr>
         `)
         .join("");
+    }
+
+    // Offline Service Worker Cache (caches this page after first online load)
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+      const swCode = `
+        const CACHE_NAME = "ktc-slip-cache-v1";
+        self.addEventListener("install", event => {
+          event.waitUntil(
+            caches.open(CACHE_NAME).then(cache => cache.add(self.registration.scope))
+          );
+          self.skipWaiting();
+        });
+        self.addEventListener("activate", event => {
+          event.waitUntil(
+            caches.keys().then(keys =>
+              Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
+            )
+          );
+          self.clients.claim();
+        });
+        self.addEventListener("fetch", event => {
+          if (event.request.method !== "GET") return;
+          const url = new URL(event.request.url);
+          if (url.origin !== self.location.origin) return;
+          event.respondWith(
+            fetch(event.request)
+              .then(resp => {
+                const copy = resp.clone();
+                caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+                return resp;
+              })
+              .catch(() => caches.match(event.request).then(cached => cached || caches.match(self.registration.scope)))
+          );
+        });
+      `;
+      const swBlob = new Blob([swCode], { type: "application/javascript" });
+      const swUrl = URL.createObjectURL(swBlob);
+      navigator.serviceWorker.register(swUrl).catch(() => {});
     }
 
     // Initial render & auto-pull
